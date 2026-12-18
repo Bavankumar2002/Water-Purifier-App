@@ -1,0 +1,119 @@
+{
+  "name": "AquaPure Instagram AI Sales & Support Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "instagram-webhook",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "ig-webhook-trigger",
+      "name": "Instagram Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "url": "={{$env.FIREBASE_N8N_WEBHOOK_URL}}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-webhook-secret",
+              "value": "={{$env.N8N_WEBHOOK_SECRET}}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "fetch-products",
+      "name": "Fetch Active Products from Firestore",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "model": "gpt-4o-mini",
+        "messages": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You are AquaPure's AI Water Purifier Assistant on Instagram. Answer customer & dealer inquiries concisely using ONLY the live product catalog provided. Return valid JSON with keys: intent (product_inquiry|dealer_inquiry|service_booking|general), matchedProductId (string or null), reply (string, max 300 chars)."
+            },
+            {
+              "role": "user",
+              "content": "={{\"Username: \" + $('Instagram Webhook Trigger').item.json.body.username + \"\\nMessage: \" + $('Instagram Webhook Trigger').item.json.body.message + \"\\nCatalog: \" + JSON.stringify($json.products)}}"
+            }
+          ]
+        },
+        "jsonOutput": true
+      },
+      "id": "ai-agent-reply",
+      "name": "Generate AI Reply",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.6,
+      "position": [720, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v20.0/{{$env.IG_BUSINESS_ACCOUNT_ID}}/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "facebookGraphApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"recipient\": { \"id\": \"{{$('Instagram Webhook Trigger').item.json.body.senderId}}\" },\n  \"message\": { \"text\": \"{{$json.message.content.reply}}\" }\n}"
+      },
+      "id": "send-ig-dm",
+      "name": "Send Instagram DM Reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [960, 220]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.FIREBASE_N8N_WEBHOOK_URL}}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-webhook-secret",
+              "value": "={{$env.N8N_WEBHOOK_SECRET}}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"eventType\": \"dm_reply\",\n  \"igUsername\": \"{{$('Instagram Webhook Trigger').item.json.body.username}}\",\n  \"message\": \"{{$('Instagram Webhook Trigger').item.json.body.message}}\",\n  \"aiReply\": \"{{$('Generate AI Reply').item.json.message.content.reply}}\",\n  \"intent\": \"{{$('Generate AI Reply').item.json.message.content.intent}}\",\n  \"matchedProductId\": \"{{$('Generate AI Reply').item.json.message.content.matchedProductId}}\",\n  \"status\": \"success\"\n}"
+      },
+      "id": "log-to-firestore",
+      "name": "Log Automation to Firestore",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1200, 300]
+    }
+  ],
+  "connections": {
+    "Instagram Webhook Trigger": {
+      "main": [[{ "node": "Fetch Active Products from Firestore", "type": "main", "index": 0 }]]
+    },
+    "Fetch Active Products from Firestore": {
+      "main": [[{ "node": "Generate AI Reply", "type": "main", "index": 0 }]]
+    },
+    "Generate AI Reply": {
+      "main": [
+        [
+          { "node": "Send Instagram DM Reply", "type": "main", "index": 0 },
+          { "node": "Log Automation to Firestore", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
