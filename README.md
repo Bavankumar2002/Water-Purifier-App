@@ -6,7 +6,9 @@ Complete Water Purifier E-Commerce, Dealer Wholesale, Service Booking, Admin Das
 
 ```
 Water-Purifier-App/
-├── mobile_app/       # Flutter Android App (Material 3, Riverpod, GoRouter, Firebase, Razorpay)
+├── mobile_app/
+│   ├── customer_app/ # Flutter Android Customer App (com.aquapure.aquapure_mobile)
+│   └── dealer_app/   # Flutter Android Dealer App (com.aquapure.aquapure_dealer)
 ├── admin_panel/      # Next.js 15 App Router Admin Dashboard (TypeScript, Tailwind CSS, Recharts, Zod)
 ├── backend/          # Shared Firebase Firestore Rules, Indexes & Cloud Functions
 ├── automation/       # n8n AI Instagram DM/Comment Automation Workflow
@@ -33,11 +35,17 @@ Water-Purifier-App/
    npm run start
    ```
 
-### 3. Flutter Android App (`mobile_app/`)
-1. Run `flutterfire configure` inside `mobile_app/` to connect to the **same** Firebase project.
-2. Run on Android:
-   ```bash
-   cd mobile_app
-   flutter pub get
-   flutter run
-   ```
+### 3. Flutter Android Apps (`mobile_app/`)
+The customer and dealer apps are separate Flutter projects:
+```bash
+# Customer App
+cd mobile_app/customer_app
+flutter pub get
+flutter run
+
+# Dealer App
+cd mobile_app/dealer_app
+flutter pub get
+flutter run
+```
+For the dealer app (`com.aquapure.aquapure_dealer`), register that package name in the same Firebase project before enabling `google-services` / FCM, then update `mobile_app/dealer_app/android/app/google-services.json` and `mobile_app/dealer_app/lib/core/firebase_options.dart`.

@@ -1,0 +1,219 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+class AppUser {
+  final String uid;
+  final String name;
+  final String email;
+  final String phone;
+  final String role; // customer
+
+  const AppUser({
+    required this.uid,
+    required this.name,
+    required this.email,
+    required this.phone,
+    required this.role,
+  });
+
+  factory AppUser.fromMap(String id, Map<String, dynamic> map) {
+    return AppUser(
+      uid: id,
+      name: (map['name'] ?? '') as String,
+      email: (map['email'] ?? '') as String,
+      phone: (map['phone'] ?? '') as String,
+      role: (map['role'] ?? 'customer') as String,
+    );
+  }
+}
+
+class ProductModel {
+  final String id;
+  final String name;
+  final String sku;
+  final String categoryId;
+  final String categoryName;
+  final String description;
+  final List<String> features;
+  final double customerPrice;
+  final double mrp;
+  final int stock;
+  final List<String> images;
+  final bool isActive;
+
+  const ProductModel({
+    required this.id,
+    required this.name,
+    required this.sku,
+    required this.categoryId,
+    required this.categoryName,
+    required this.description,
+    required this.features,
+    required this.customerPrice,
+    required this.mrp,
+    required this.stock,
+    required this.images,
+    required this.isActive,
+  });
+
+  factory ProductModel.fromMap(String id, Map<String, dynamic> map) {
+    return ProductModel(
+      id: id,
+      name: (map['name'] ?? '') as String,
+      sku: (map['sku'] ?? '') as String,
+      categoryId: (map['categoryId'] ?? '') as String,
+      categoryName: (map['categoryName'] ?? 'Water Purifier') as String,
+      description: (map['description'] ?? '') as String,
+      features: List<String>.from(map['features'] ?? const []),
+      customerPrice: ((map['customerPrice'] ?? 0) as num).toDouble(),
+      mrp: ((map['mrp'] ?? 0) as num).toDouble(),
+      stock: ((map['stock'] ?? 0) as num).toInt(),
+      images: List<String>.from(map['images'] ?? const []),
+      isActive: (map['isActive'] ?? true) as bool,
+    );
+  }
+}
+
+class CartItemModel {
+  final String productId;
+  final String productName;
+  final String productImage;
+  final String sku;
+  final int quantity;
+  final double unitPrice;
+
+  const CartItemModel({
+    required this.productId,
+    required this.productName,
+    required this.productImage,
+    required this.sku,
+    required this.quantity,
+    required this.unitPrice,
+  });
+
+  double get totalPrice => unitPrice * quantity;
+
+  Map<String, dynamic> toMap() => {
+        'productId': productId,
+        'productName': productName,
+        'productImage': productImage,
+        'sku': sku,
+        'quantity': quantity,
+        'unitPrice': unitPrice,
+        'totalPrice': totalPrice,
+      };
+
+  factory CartItemModel.fromMap(Map<String, dynamic> map) {
+    return CartItemModel(
+      productId: (map['productId'] ?? '') as String,
+      productName: (map['productName'] ?? '') as String,
+      productImage: (map['productImage'] ?? '') as String,
+      sku: (map['sku'] ?? '') as String,
+      quantity: ((map['quantity'] ?? 1) as num).toInt(),
+      unitPrice: ((map['unitPrice'] ?? 0) as num).toDouble(),
+    );
+  }
+}
+
+class OrderModel {
+  final String id;
+  final String orderRef;
+  final String orderType;
+  final double totalAmount;
+  final String status;
+  final String paymentStatus;
+  final String paymentMethod;
+  final int itemsCount;
+  final DateTime? createdAt;
+
+  const OrderModel({
+    required this.id,
+    required this.orderRef,
+    required this.orderType,
+    required this.totalAmount,
+    required this.status,
+    required this.paymentStatus,
+    required this.paymentMethod,
+    required this.itemsCount,
+    this.createdAt,
+  });
+
+  factory OrderModel.fromMap(String id, Map<String, dynamic> map) {
+    final ts = map['createdAt'];
+    return OrderModel(
+      id: id,
+      orderRef: (map['orderRef'] ?? id) as String,
+      orderType: (map['orderType'] ?? 'customer') as String,
+      totalAmount: ((map['totalAmount'] ?? 0) as num).toDouble(),
+      status: (map['status'] ?? 'pending') as String,
+      paymentStatus: (map['paymentStatus'] ?? 'pending') as String,
+      paymentMethod: (map['paymentMethod'] ?? 'razorpay') as String,
+      itemsCount: ((map['itemsCount'] ?? 0) as num).toInt(),
+      createdAt: ts is Timestamp ? ts.toDate() : null,
+    );
+  }
+}
+
+class ServiceBookingModel {
+  final String id;
+  final String bookingRef;
+  final String productName;
+  final String serviceType;
+  final String preferredDate;
+  final String preferredSlot;
+  final String status;
+  final String? technicianName;
+
+  const ServiceBookingModel({
+    required this.id,
+    required this.bookingRef,
+    required this.productName,
+    required this.serviceType,
+    required this.preferredDate,
+    required this.preferredSlot,
+    required this.status,
+    this.technicianName,
+  });
+
+  factory ServiceBookingModel.fromMap(String id, Map<String, dynamic> map) {
+    return ServiceBookingModel(
+      id: id,
+      bookingRef: (map['bookingRef'] ?? id) as String,
+      productName: (map['productName'] ?? '') as String,
+      serviceType: (map['serviceType'] ?? 'installation') as String,
+      preferredDate: (map['preferredDate'] ?? '') as String,
+      preferredSlot: (map['preferredSlot'] ?? '') as String,
+      status: (map['status'] ?? 'pending') as String,
+      technicianName: map['technicianName'] as String?,
+    );
+  }
+}
+
+class NotificationModel {
+  final String id;
+  final String title;
+  final String body;
+  final String type;
+  final bool isRead;
+  final DateTime? createdAt;
+
+  const NotificationModel({
+    required this.id,
+    required this.title,
+    required this.body,
+    required this.type,
+    required this.isRead,
+    this.createdAt,
+  });
+
+  factory NotificationModel.fromMap(String id, Map<String, dynamic> map) {
+    final ts = map['createdAt'];
+    return NotificationModel(
+      id: id,
+      title: (map['title'] ?? '') as String,
+      body: (map['body'] ?? '') as String,
+      type: (map['type'] ?? 'system') as String,
+      isRead: (map['isRead'] ?? false) as bool,
+      createdAt: ts is Timestamp ? ts.toDate() : null,
+    );
+  }
+}

@@ -20,7 +20,9 @@ export async function loginAdmin(email: string, password: string): Promise<AppUs
 
   if (!userDoc.exists()) {
     await signOut(auth);
-    throw new Error("User profile not found in Firestore.");
+    throw new Error(
+      `User profile not found in Firestore at users/${cred.user.uid}`
+    );
   }
 
   const profile = { id: userDoc.id, ...userDoc.data() } as AppUser;

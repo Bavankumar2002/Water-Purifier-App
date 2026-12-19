@@ -45,7 +45,7 @@ export function subscribeToCollection<T>(
 ): Unsubscribe {
   if (!db) {
     onData([]);
-    return () => {};
+    return () => { };
   }
   const q = orderByField
     ? query(collection(db, collectionName), orderBy(orderByField, "desc"))

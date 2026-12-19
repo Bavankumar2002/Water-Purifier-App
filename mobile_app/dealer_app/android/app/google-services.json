@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "120066276809",
+    "project_id": "water-purifier-app-6ffed",
+    "storage_bucket": "water-purifier-app-6ffed.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:120066276809:android:8b07b6d21d71392da33c18",
+        "android_client_info": {
+          "package_name": "com.aquapure.aquapure_mobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC6qYRxmd5rubt8qF9fyuSF0cNcsNfQMxg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

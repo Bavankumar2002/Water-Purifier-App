@@ -40,7 +40,7 @@ export default function ProductsPage() {
     useFirestoreCollection<Product>("products");
   const { data: categories } = useFirestoreCollection<Category>(
     "categories",
-    "sortOrder"
+    ""
   );
   const { toast } = useToast();
 
@@ -353,11 +353,10 @@ export default function ProductsPage() {
                     </td>
                     <td className="px-6 py-3.5">
                       <span
-                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-                          p.stock <= (p.lowStockThreshold ?? 5)
+                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${p.stock <= (p.lowStockThreshold ?? 5)
                             ? "bg-rose-50 text-rose-700 border border-rose-200"
                             : "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                        }`}
+                          }`}
                       >
                         {p.stock} in stock
                       </span>
@@ -443,6 +442,35 @@ export default function ProductsPage() {
                 <p className="text-xs text-rose-600 mt-1">
                   {errors.categoryId.message}
                 </p>
+              )}
+              {categories.length === 0 && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await createCategory({
+                      name: "Domestic RO+UV",
+                      description: "Home water purifiers",
+                      isActive: true,
+                      sortOrder: 1,
+                    });
+                    await createCategory({
+                      name: "Under-Sink Purifiers",
+                      description: "Compact concealed purifiers",
+                      isActive: true,
+                      sortOrder: 2,
+                    });
+                    await createCategory({
+                      name: "Commercial RO Systems",
+                      description: "High-capacity commercial purifiers",
+                      isActive: true,
+                      sortOrder: 3,
+                    });
+                    toast({ type: "success", title: "Default categories added" });
+                  }}
+                  className="mt-1.5 text-xs font-semibold text-sky-600 hover:text-sky-700"
+                >
+                  + Add Default Categories
+                </button>
               )}
             </div>
             <div>
