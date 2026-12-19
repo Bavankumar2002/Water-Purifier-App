@@ -1,18 +1,55 @@
 {
-  "name": "AquaPure Instagram AI Sales & Support Automation",
+  "name": "AquaPure Instagram AI Sales & Support Automation (Gemini)",
   "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "instagram-webhook",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "ig-webhook-verify",
+      "name": "Instagram Webhook Verify (GET)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 120]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.query['hub.challenge'] || 'OK' }}",
+        "options": {
+          "responseCode": "={{ (!$env.META_VERIFY_TOKEN || $json.query['hub.verify_token'] === $env.META_VERIFY_TOKEN) ? 200 : 403 }}"
+        }
+      },
+      "id": "ig-verify-response",
+      "name": "Respond with Hub Challenge",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [480, 120]
+    },
     {
       "parameters": {
         "httpMethod": "POST",
         "path": "instagram-webhook",
-        "responseMode": "lastNode",
+        "responseMode": "onReceived",
         "options": {}
       },
       "id": "ig-webhook-trigger",
-      "name": "Instagram Webhook Trigger",
+      "name": "Instagram Webhook Trigger (POST)",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "position": [240, 300]
+      "position": [220, 340]
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $json.body || $json;\n\n// Support Meta Instagram Messaging webhook payload\nconst entry = Array.isArray(body.entry) ? body.entry[0] : null;\nconst messaging = entry && Array.isArray(entry.messaging) ? entry.messaging[0] : null;\n\nif (messaging) {\n  // Ignore echo messages sent by our own business account\n  if (messaging.message?.is_echo) {\n    return [];\n  }\n  const text = messaging.message?.text || '';\n  if (!text) {\n    return [];\n  }\n  return [{\n    json: {\n      senderId: String(messaging.sender?.id || ''),\n      username: String(messaging.sender?.id || 'ig_user'),\n      message: String(text),\n      eventType: 'dm_reply'\n    }\n  }];\n}\n\n// Fallback: support direct test JSON { senderId, username, message }\nconst testMessage = body.message || '';\nif (!testMessage) {\n  return [];\n}\nreturn [{\n  json: {\n    senderId: String(body.senderId || 'TEST_ID'),\n    username: String(body.username || 'test_user'),\n    message: String(testMessage),\n    eventType: String(body.eventType || 'dm_reply')\n  }\n}];"
+      },
+      "id": "normalize-payload",
+      "name": "Normalize Instagram Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [440, 340]
     },
     {
       "parameters": {
@@ -32,30 +69,45 @@
       "name": "Fetch Active Products from Firestore",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [480, 300]
+      "position": [680, 340]
     },
     {
       "parameters": {
-        "model": "gpt-4o-mini",
-        "messages": {
-          "values": [
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
             {
-              "role": "system",
-              "content": "You are AquaPure's AI Water Purifier Assistant on Instagram. Answer customer & dealer inquiries concisely using ONLY the live product catalog provided. Return valid JSON with keys: intent (product_inquiry|dealer_inquiry|service_booking|general), matchedProductId (string or null), reply (string, max 300 chars)."
+              "name": "x-goog-api-key",
+              "value": "={{$env.GEMINI_API_KEY}}"
             },
             {
-              "role": "user",
-              "content": "={{\"Username: \" + $('Instagram Webhook Trigger').item.json.body.username + \"\\nMessage: \" + $('Instagram Webhook Trigger').item.json.body.message + \"\\nCatalog: \" + JSON.stringify($json.products)}}"
+              "name": "Content-Type",
+              "value": "application/json"
             }
           ]
         },
-        "jsonOutput": true
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ system_instruction: { parts: [{ text: \"You are AquaPure's AI Water Purifier Assistant on Instagram. Answer customer & dealer inquiries concisely using ONLY the live product catalog provided. Return valid JSON with keys: intent (product_inquiry|dealer_inquiry|service_booking|general), matchedProductId (string or null), reply (string, max 300 chars).\" }] }, contents: [{ role: 'user', parts: [{ text: 'Username: ' + $('Normalize Instagram Payload').item.json.username + '\\nMessage: ' + $('Normalize Instagram Payload').item.json.message + '\\nCatalog: ' + JSON.stringify($json.products || []) }] }], generationConfig: { responseMimeType: 'application/json' } }) }}",
+        "options": {}
       },
       "id": "ai-agent-reply",
-      "name": "Generate AI Reply",
-      "type": "@n8n/n8n-nodes-langchain.openAi",
-      "typeVersion": 1.6,
-      "position": [720, 300]
+      "name": "Generate AI Reply (Gemini)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [920, 340]
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $json.candidates?.[0]?.content?.parts?.[0]?.text ?? $json.message?.content ?? $json.content ?? $json;\nlet parsed = raw;\nif (typeof raw === 'string') {\n  const cleaned = raw.replace(/^```json\\s*/i, '').replace(/^```\\s*/i, '').replace(/\\s*```$/i, '').trim();\n  try {\n    parsed = JSON.parse(cleaned);\n  } catch {\n    parsed = { intent: 'general', matchedProductId: null, reply: cleaned.slice(0, 300) };\n  }\n}\n\nconst input = $('Normalize Instagram Payload').item.json;\nreturn [{\n  json: {\n    senderId: input.senderId,\n    username: input.username,\n    message: input.message,\n    eventType: input.eventType || 'dm_reply',\n    intent: parsed.intent || 'general',\n    matchedProductId: parsed.matchedProductId || null,\n    reply: String(parsed.reply || 'Thanks for reaching out to AquaPure! How can we help you today?').slice(0, 300)\n  }\n}];"
+      },
+      "id": "parse-ai-reply",
+      "name": "Parse AI Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1160, 340]
     },
     {
       "parameters": {
@@ -65,13 +117,13 @@
         "nodeCredentialType": "facebookGraphApi",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"recipient\": { \"id\": \"{{$('Instagram Webhook Trigger').item.json.body.senderId}}\" },\n  \"message\": { \"text\": \"{{$json.message.content.reply}}\" }\n}"
+        "jsonBody": "={{ JSON.stringify({ recipient: { id: $json.senderId }, message: { text: $json.reply } }) }}"
       },
       "id": "send-ig-dm",
       "name": "Send Instagram DM Reply",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [960, 220]
+      "position": [1400, 240]
     },
     {
       "parameters": {
@@ -88,23 +140,32 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"eventType\": \"dm_reply\",\n  \"igUsername\": \"{{$('Instagram Webhook Trigger').item.json.body.username}}\",\n  \"message\": \"{{$('Instagram Webhook Trigger').item.json.body.message}}\",\n  \"aiReply\": \"{{$('Generate AI Reply').item.json.message.content.reply}}\",\n  \"intent\": \"{{$('Generate AI Reply').item.json.message.content.intent}}\",\n  \"matchedProductId\": \"{{$('Generate AI Reply').item.json.message.content.matchedProductId}}\",\n  \"status\": \"success\"\n}"
+        "jsonBody": "={{ JSON.stringify({ eventType: $json.eventType, igUsername: $json.username, message: $json.message, aiReply: $json.reply, intent: $json.intent, matchedProductId: $json.matchedProductId, status: 'success' }) }}"
       },
       "id": "log-to-firestore",
       "name": "Log Automation to Firestore",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1200, 300]
+      "position": [1400, 440]
     }
   ],
   "connections": {
-    "Instagram Webhook Trigger": {
+    "Instagram Webhook Verify (GET)": {
+      "main": [[{ "node": "Respond with Hub Challenge", "type": "main", "index": 0 }]]
+    },
+    "Instagram Webhook Trigger (POST)": {
+      "main": [[{ "node": "Normalize Instagram Payload", "type": "main", "index": 0 }]]
+    },
+    "Normalize Instagram Payload": {
       "main": [[{ "node": "Fetch Active Products from Firestore", "type": "main", "index": 0 }]]
     },
     "Fetch Active Products from Firestore": {
-      "main": [[{ "node": "Generate AI Reply", "type": "main", "index": 0 }]]
+      "main": [[{ "node": "Generate AI Reply (Gemini)", "type": "main", "index": 0 }]]
     },
-    "Generate AI Reply": {
+    "Generate AI Reply (Gemini)": {
+      "main": [[{ "node": "Parse AI Response", "type": "main", "index": 0 }]]
+    },
+    "Parse AI Response": {
       "main": [
         [
           { "node": "Send Instagram DM Reply", "type": "main", "index": 0 },
