@@ -13,8 +13,10 @@ export async function uploadImageToCloudinary(file: File): Promise<string> {
   }
 
   // Fallback to unsigned client upload if server route is not configured
-  const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
-  const uploadPreset = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
+  const cloudName =
+    process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || "r3f5kqvi";
+  const uploadPreset =
+    process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET || "aquapure_unsigned";
   if (!cloudName || !uploadPreset) {
     const err = await res.text();
     throw new Error(err || "Cloudinary upload failed.");
