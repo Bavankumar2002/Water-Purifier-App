@@ -189,4 +189,95 @@ class FirestoreService {
   Future<void> markNotificationRead(String id) async {
     await _db.collection('notifications').doc(id).update({'isRead': true});
   }
+
+  Future<void> updateUserProfile({
+    required String uid,
+    required String name,
+    required String phone,
+  }) async {
+    await _db.collection('users').doc(uid).update({
+      'name': name.trim(),
+      'phone': phone.trim(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  Future<void> updateUserPreferences({
+    required String uid,
+    Map<String, bool>? notificationPrefs,
+    String? preferredLanguage,
+  }) async {
+    final data = <String, dynamic>{
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+    if (notificationPrefs != null) {
+      data['notificationPrefs'] = notificationPrefs;
+    }
+    if (preferredLanguage != null) {
+      data['preferredLanguage'] = preferredLanguage;
+    }
+    await _db.collection('users').doc(uid).update(data);
+  }
+
+  Stream<List<SavedAddressModel>> watchAddresses(String uid) {
+    return _db
+        .collection('addresses')
+        .where('userId', isEqualTo: uid)
+        .snapshots()
+        .map((snap) {
+      final list = snap.docs
+          .map((d) => SavedAddressModel.fromMap(d.id, d.data()))
+          .toList();
+      list.sort((a, b) {
+        if (a.isDefault == b.isDefault) return a.label.compareTo(b.label);
+        return a.isDefault ? -1 : 1;
+      });
+      return list;
+    });
+  }
+
+  Future<void> saveAddress(SavedAddressModel address) async {
+    final batch = _db.batch();
+    if (address.isDefault) {
+      final existing = await _db
+          .collection('addresses')
+          .where('userId', isEqualTo: address.userId)
+          .get();
+      for (final doc in existing.docs) {
+        if (doc.id != address.id) {
+          batch.update(doc.reference, {'isDefault': false});
+        }
+      }
+    }
+
+    final ref = address.id.isEmpty
+        ? _db.collection('addresses').doc()
+        : _db.collection('addresses').doc(address.id);
+    batch.set(
+      ref,
+      {
+        ...address.toMap(),
+        'updatedAt': FieldValue.serverTimestamp(),
+        if (address.id.isEmpty) 'createdAt': FieldValue.serverTimestamp(),
+      },
+      SetOptions(merge: true),
+    );
+    await batch.commit();
+  }
+
+  Future<void> setDefaultAddress(String uid, String addressId) async {
+    final existing = await _db
+        .collection('addresses')
+        .where('userId', isEqualTo: uid)
+        .get();
+    final batch = _db.batch();
+    for (final doc in existing.docs) {
+      batch.update(doc.reference, {'isDefault': doc.id == addressId});
+    }
+    await batch.commit();
+  }
+
+  Future<void> deleteAddress(String addressId) async {
+    await _db.collection('addresses').doc(addressId).delete();
+  }
 }

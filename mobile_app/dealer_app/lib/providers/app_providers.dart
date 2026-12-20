@@ -54,3 +54,9 @@ final myNotificationsProvider = StreamProvider<List<NotificationModel>>((ref) {
   if (authUser == null) return Stream.value([]);
   return ref.watch(firestoreServiceProvider).watchMyNotifications(authUser.uid);
 });
+
+final myAddressesProvider = StreamProvider<List<SavedAddressModel>>((ref) {
+  final authUser = ref.watch(authStateProvider).value;
+  if (authUser == null) return Stream.value([]);
+  return ref.watch(firestoreServiceProvider).watchAddresses(authUser.uid);
+});

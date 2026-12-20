@@ -6,6 +6,9 @@ class AppUser {
   final String email;
   final String phone;
   final String role; // customer | dealer | admin
+  final String status;
+  final String preferredLanguage;
+  final Map<String, bool> notificationPrefs;
 
   const AppUser({
     required this.uid,
@@ -13,15 +16,36 @@ class AppUser {
     required this.email,
     required this.phone,
     required this.role,
+    this.status = 'active',
+    this.preferredLanguage = 'English',
+    this.notificationPrefs = const {
+      'orders': true,
+      'services': true,
+      'promotions': true,
+    },
   });
 
   factory AppUser.fromMap(String id, Map<String, dynamic> map) {
+    final rawPrefs = map['notificationPrefs'];
+    final prefs = <String, bool>{
+      'orders': true,
+      'services': true,
+      'promotions': true,
+    };
+    if (rawPrefs is Map) {
+      rawPrefs.forEach((key, value) {
+        if (value is bool) prefs[key.toString()] = value;
+      });
+    }
     return AppUser(
       uid: id,
       name: (map['name'] ?? '') as String,
       email: (map['email'] ?? '') as String,
       phone: (map['phone'] ?? '') as String,
       role: (map['role'] ?? 'customer') as String,
+      status: (map['status'] ?? 'active') as String,
+      preferredLanguage: (map['preferredLanguage'] ?? 'English') as String,
+      notificationPrefs: prefs,
     );
   }
 }
@@ -31,15 +55,39 @@ class DealerProfile {
   final String businessName;
   final String gstNumber;
   final String status; // pending | approved | rejected | suspended
+  final String contactPerson;
+  final String email;
+  final String phone;
+  final String address;
+  final String city;
+  final String state;
+  final String pincode;
 
   const DealerProfile({
     required this.id,
     required this.businessName,
     required this.gstNumber,
     required this.status,
+    this.contactPerson = '',
+    this.email = '',
+    this.phone = '',
+    this.address = '',
+    this.city = '',
+    this.state = '',
+    this.pincode = '',
   });
 
   bool get isApproved => status == 'approved';
+
+  String get formattedAddress {
+    final parts = [address, city, state]
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    final base = parts.join(', ');
+    if (pincode.trim().isEmpty) return base;
+    return base.isEmpty ? pincode.trim() : '$base - ${pincode.trim()}';
+  }
 
   factory DealerProfile.fromMap(String id, Map<String, dynamic> map) {
     return DealerProfile(
@@ -47,6 +95,68 @@ class DealerProfile {
       businessName: (map['businessName'] ?? '') as String,
       gstNumber: (map['gstNumber'] ?? '') as String,
       status: (map['status'] ?? 'pending') as String,
+      contactPerson: (map['contactPerson'] ?? '') as String,
+      email: (map['email'] ?? '') as String,
+      phone: (map['phone'] ?? '') as String,
+      address: (map['address'] ?? '') as String,
+      city: (map['city'] ?? '') as String,
+      state: (map['state'] ?? '') as String,
+      pincode: (map['pincode'] ?? '') as String,
+    );
+  }
+}
+
+class SavedAddressModel {
+  final String id;
+  final String userId;
+  final String label;
+  final String fullName;
+  final String phone;
+  final String line1;
+  final String city;
+  final String state;
+  final String pincode;
+  final bool isDefault;
+
+  const SavedAddressModel({
+    required this.id,
+    required this.userId,
+    required this.label,
+    required this.fullName,
+    required this.phone,
+    required this.line1,
+    required this.city,
+    required this.state,
+    required this.pincode,
+    this.isDefault = false,
+  });
+
+  String get formatted => '$line1, $city, $state - $pincode';
+
+  Map<String, dynamic> toMap() => {
+        'userId': userId,
+        'label': label,
+        'fullName': fullName,
+        'phone': phone,
+        'line1': line1,
+        'city': city,
+        'state': state,
+        'pincode': pincode,
+        'isDefault': isDefault,
+      };
+
+  factory SavedAddressModel.fromMap(String id, Map<String, dynamic> map) {
+    return SavedAddressModel(
+      id: id,
+      userId: (map['userId'] ?? '') as String,
+      label: (map['label'] ?? 'Warehouse') as String,
+      fullName: (map['fullName'] ?? '') as String,
+      phone: (map['phone'] ?? '') as String,
+      line1: (map['line1'] ?? '') as String,
+      city: (map['city'] ?? '') as String,
+      state: (map['state'] ?? '') as String,
+      pincode: (map['pincode'] ?? '') as String,
+      isDefault: (map['isDefault'] ?? false) as bool,
     );
   }
 }

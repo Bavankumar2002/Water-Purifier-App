@@ -6,6 +6,9 @@ class AppUser {
   final String email;
   final String phone;
   final String role; // customer
+  final String status;
+  final String preferredLanguage;
+  final Map<String, bool> notificationPrefs;
 
   const AppUser({
     required this.uid,
@@ -13,15 +16,91 @@ class AppUser {
     required this.email,
     required this.phone,
     required this.role,
+    this.status = 'active',
+    this.preferredLanguage = 'English',
+    this.notificationPrefs = const {
+      'orders': true,
+      'services': true,
+      'promotions': true,
+    },
   });
 
   factory AppUser.fromMap(String id, Map<String, dynamic> map) {
+    final rawPrefs = map['notificationPrefs'];
+    final prefs = <String, bool>{
+      'orders': true,
+      'services': true,
+      'promotions': true,
+    };
+    if (rawPrefs is Map) {
+      rawPrefs.forEach((key, value) {
+        if (value is bool) prefs[key.toString()] = value;
+      });
+    }
     return AppUser(
       uid: id,
       name: (map['name'] ?? '') as String,
       email: (map['email'] ?? '') as String,
       phone: (map['phone'] ?? '') as String,
       role: (map['role'] ?? 'customer') as String,
+      status: (map['status'] ?? 'active') as String,
+      preferredLanguage: (map['preferredLanguage'] ?? 'English') as String,
+      notificationPrefs: prefs,
+    );
+  }
+}
+
+class SavedAddressModel {
+  final String id;
+  final String userId;
+  final String label;
+  final String fullName;
+  final String phone;
+  final String line1;
+  final String city;
+  final String state;
+  final String pincode;
+  final bool isDefault;
+
+  const SavedAddressModel({
+    required this.id,
+    required this.userId,
+    required this.label,
+    required this.fullName,
+    required this.phone,
+    required this.line1,
+    required this.city,
+    required this.state,
+    required this.pincode,
+    this.isDefault = false,
+  });
+
+  String get formatted => '$line1, $city, $state - $pincode';
+
+  Map<String, dynamic> toMap() => {
+        'userId': userId,
+        'label': label,
+        'fullName': fullName,
+        'phone': phone,
+        'line1': line1,
+        'city': city,
+        'state': state,
+        'pincode': pincode,
+        'isDefault': isDefault,
+      };
+
+  factory SavedAddressModel.fromMap(String id, Map<String, dynamic> map) {
+    return SavedAddressModel(
+      id: id,
+      userId: (map['userId'] ?? '') as String,
+      label: (map['label'] ?? 'Home') as String,
+      fullName: (map['fullName'] ?? '') as String,
+      phone: (map['phone'] ?? '') as String,
+      line1: (map['line1'] ?? '') as String,
+      city: (map['city'] ?? '') as String,
+      state: (map['state'] ?? '') as String,
+      pincode: (map['pincode'] ?? '') as String,
+      isDefault: (map['isDefault'] ?? false) as bool,
     );
   }
 }

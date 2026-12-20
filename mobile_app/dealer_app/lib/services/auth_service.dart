@@ -76,5 +76,8 @@ class AuthService {
     await _fs.syncFcmToken(uid);
   }
 
+  Future<void> sendPasswordReset(String email) =>
+      _auth.sendPasswordResetEmail(email: email.trim());
+
   Future<void> signOut() => _auth.signOut();
 }
